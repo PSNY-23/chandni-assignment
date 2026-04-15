@@ -17,7 +17,7 @@ export function Navbar() {
 
   return (
     <nav className="fixed top-0 w-full z-50 border-b bg-background/90 backdrop-blur-md shadow-sm">
-      <div className="container px-4 sm:px-6 md:px-10 lg:px-16 py-2.5 mx-auto flex items-center justify-between">
+      <div className="container px-4 md:px-6 lg:px-12 py-2.5 mx-auto flex items-center justify-between">
         <Link
           href="/"
           className="group flex items-center gap-2.5 transition-transform duration-300 hover:scale-105"

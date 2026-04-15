@@ -68,12 +68,15 @@ npm run dev   # Starts frontend at http://localhost:3000
 
 To search flight you must enter this field only for now;
 - **Flight Type**: Round Trip
-- **Class**: Economy
+- **Origin**: DEL
+- **Destination**: DXB
+- **Departure Date**: 2026-03-02
+- **Return Date**: 2026-03-05
 - **Adults**: 2
 - **Children**: 2
 - **Infants**: 1
-- **Departure Date**: 2026-03-02
-- **Return Date**: 2026-03-05
+- **Class**: Economy
+
 
 Without the aggregator URL: If the aggregator URL is not provided, the backend will return a single available flight based on the selected form parameters. This means that regardless of the values you set in the form (such as flight type, class, or dates), you'll get the same flight data that is currently available.
 

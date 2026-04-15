@@ -7,7 +7,7 @@ import { Button } from "./ui/button";
 export function Footer() {
   return (
     <footer className="bg-foreground text-muted/40 pt-16 pb-10">
-      <div className="container px-4 sm:px-6 md:px-10 lg:px-16">
+      <div className="container mx-auto px-4 md:px-6 lg:px-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 mb-16">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-8">
@@ -15,7 +15,7 @@ export function Footer() {
               <div className="bg-primary  p-2 group-hover:rotate-12 transition-transform duration-500">
                 <Plane className="text-white w-6 h-6 fill-white" />
               </div>
-              <span className="text-xl tracking-tighter">
+              <span className="text-xl tracking-tighter text-white">
                 AERO<span className="text-primary italic">EDIT</span>
               </span>
             </Link>
@@ -30,7 +30,9 @@ export function Footer() {
           <div className="lg:col-span-4 grid grid-cols-2 gap-8">
             {footerData.map((data) => (
               <div className="space-y-6" key={data.title}>
-                <h5 className="text-label-caps uppercase tracking-wide">{data.title}</h5>
+                <h5 className="text-label-caps uppercase tracking-wide">
+                  {data.title}
+                </h5>
                 <ul className="space-y-4">
                   {data.links.map((item) => (
                     <li key={item}>
@@ -58,7 +60,7 @@ export function Footer() {
                 directly in your inbox.
               </p>
             </div>
-            
+
             <p className="text-sm  italic">
               Join 50,000+ elite travelers already subscribed.
             </p>
