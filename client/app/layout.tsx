@@ -37,6 +37,7 @@ export default function RootLayout({
         outfit.variable,
         "font-sans",
       )}
+      suppressHydrationWarning
     >
       <body
         className={cn(
