@@ -20,7 +20,7 @@ export function Newsletter() {
         </p>
         <form className="flex flex-col sm:flex-row gap-0 shadow-2xl border-2 border-primary/20 p-2 max-w-2xl mx-auto group focus-within:border-primary transition-colors">
           <Input
-            className="flex-1 px-8 py-8 border-none focus-visible:ring-0 text-xl md:text-3xl font-medium"
+            className="flex-1 z-50 px-8 py-8 border-none focus-visible:ring-0 text-xl md:text-3xl font-medium"
             placeholder="Enter your email address"
             type="email"
           />

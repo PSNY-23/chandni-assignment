@@ -26,7 +26,7 @@ export function Deals() {
           {deals.map((deal, idx) => (
             <Card
               key={idx}
-              className={`p-10 rounded-none shadow-none border-2 border-border/60 hover:border-primary/40 transition-all duration-500 group ${
+              className={`p-10 z-50 rounded-none shadow-none border-2 border-border/60 hover:border-primary/40 transition-all duration-500 group ${
                 deal.featured
                   ? "lg:scale-105 lg:z-10 border-primary/2"
                   : "bg-transparent"
