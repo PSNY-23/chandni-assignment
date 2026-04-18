@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   AlertCircle,
   PlaneTakeoff,
   PlaneLanding,
   TrendingUp,
+  SearchX,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,14 +16,76 @@ import { selectFlight } from "@/lib/api";
 import { FlightDetailsModal } from "./FlightDetailsModal";
 import { FlightSelectionBar } from "./FlightSelectionBar";
 import { Badge } from "@/components/ui/badge";
-import { FlightSearchResult, SelectedFlightData } from "@/types";
+import { FlightSearchResult, SelectedFlightData, SectorDetail } from "@/types";
+import { FlightFilters } from "./SidebarFilters";
+
+function applyFilters(
+  flights: Record<string, SectorDetail>,
+  filters: FlightFilters
+): Record<string, SectorDetail> {
+  let entries = Object.entries(flights);
+
+  // Filter by budget (cheapest fare must be within budget)
+  if (filters.maxBudget < 250000) {
+    entries = entries.filter(([, flight]) => {
+      const cheapest = Math.min(
+        ...flight.fares.map((f) => parseFloat(String(f.price.pricePerAdult)))
+      );
+      return cheapest <= filters.maxBudget;
+    });
+  }
+
+  // Filter by stops
+  if (filters.stopFilter !== "any") {
+    entries = entries.filter(([, flight]) => {
+      const stops = flight.otherDetails.totalStops;
+      switch (filters.stopFilter) {
+        case "0":
+          return stops === 0;
+        case "1":
+          return stops === 1;
+        case "2+":
+          return stops >= 2;
+        default:
+          return true;
+      }
+    });
+  }
+
+  // Filter by airlines
+  if (filters.selectedAirlines.length > 0) {
+    entries = entries.filter(([, flight]) => {
+      const flightAirlines = flight.otherDetails.airline;
+      return flightAirlines.some((code) =>
+        filters.selectedAirlines.includes(code)
+      );
+    });
+  }
+
+  // Sort by price
+  if (filters.sortOrder) {
+    entries.sort((a, b) => {
+      const priceA = Math.min(
+        ...a[1].fares.map((f) => parseFloat(String(f.price.pricePerAdult)))
+      );
+      const priceB = Math.min(
+        ...b[1].fares.map((f) => parseFloat(String(f.price.pricePerAdult)))
+      );
+      return filters.sortOrder === "low" ? priceA - priceB : priceB - priceA;
+    });
+  }
+
+  return Object.fromEntries(entries);
+}
 
 export const FlightList = ({
   flightSearchResult,
   isRoundTrip,
+  filters,
 }: {
   flightSearchResult: FlightSearchResult;
   isRoundTrip: boolean;
+  filters: FlightFilters;
 }) => {
   const router = useRouter();
 
@@ -46,11 +109,23 @@ export const FlightList = ({
   const outboundKey = sectorsKeys[0]; 
   const inboundKey = sectorsKeys[1]; 
 
-  const outboundFlights = sectors[outboundKey] || {};
-  const inboundFlights = sectors[inboundKey] || {};
+  const rawOutboundFlights = sectors[outboundKey] || {};
+  const rawInboundFlights = sectors[inboundKey] || {};
+
+  // Apply filters
+  const outboundFlights = useMemo(
+    () => applyFilters(rawOutboundFlights, filters),
+    [rawOutboundFlights, filters]
+  );
+  const inboundFlights = useMemo(
+    () => applyFilters(rawInboundFlights, filters),
+    [rawInboundFlights, filters]
+  );
 
   const totalOutbound = Object.keys(outboundFlights).length;
   const totalInbound = Object.keys(inboundFlights).length;
+  const totalRawOutbound = Object.keys(rawOutboundFlights).length;
+  const totalRawInbound = Object.keys(rawInboundFlights).length;
 
   if (!searchId) {
     return (
@@ -127,7 +202,7 @@ export const FlightList = ({
     (SelectedOutboundData
       ? parseFloat(
           String(
-            outboundFlights[SelectedOutboundData.flUniqueId]?.fares.find(
+            rawOutboundFlights[SelectedOutboundData.flUniqueId]?.fares.find(
               (f) => f.fareId === SelectedOutboundData.fareId,
             )?.price.pricePerAdult || 0,
           ),
@@ -136,12 +211,26 @@ export const FlightList = ({
     (SelectedInboundData
       ? parseFloat(
           String(
-            inboundFlights[SelectedInboundData.flUniqueId]?.fares.find(
+            rawInboundFlights[SelectedInboundData.flUniqueId]?.fares.find(
               (f) => f.fareId === SelectedInboundData.fareId,
             )?.price.pricePerAdult || 0,
           ),
         )
       : 0);
+
+  const NoResultsBanner = ({ label, total }: { label: string; total: number }) => (
+    <div className="flex flex-col items-center justify-center py-16 gap-4 border-2 border-dashed border-muted">
+      <SearchX className="w-10 h-10 text-muted-foreground/50" />
+      <div className="text-center space-y-1">
+        <p className="text-sm font-bold text-foreground uppercase tracking-wider">
+          No {label} flights match
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {total} flight{total !== 1 ? "s" : ""} available — try adjusting your filters
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="relative pb-40">
@@ -178,33 +267,41 @@ export const FlightList = ({
               <div className="flex items-center gap-3">
                 <PlaneTakeoff className="w-4 h-4 text-primary" />
                 <h3 className="text-xs  uppercase tracking-[0.15em] text-foreground">
-                  Departure Flights ({totalOutbound})
+                  Departure Flights ({totalOutbound}
+                  {totalOutbound !== totalRawOutbound && (
+                    <span className="text-muted-foreground"> of {totalRawOutbound}</span>
+                  )}
+                  )
                 </h3>
               </div>
             </div>
-            <div className="space-y-4">
-              {Object.values(outboundFlights).map((flightData) => (
-                <FlightCard
-                  key={flightData.flUnqiueId}
-                  flightData={flightData}
-                  searchId={searchId}
-                  isCompact={isRoundTrip}
-                  inboundOrOutbound="outbound"
-                  selectedFareId={
-                    SelectedOutboundData?.flUniqueId === flightData.flUnqiueId
-                      ? SelectedOutboundData.fareId
-                      : undefined
-                  }
-                  onSelect={(fareId) =>
-                    handleSelect(outboundKey, flightData.flUnqiueId, fareId)
-                  }
-                  onViewDetails={() => {
-                    setOpenFlightDetailsId(flightData.flUnqiueId);
-                    setActiveSectorKey(outboundKey);
-                  }}
-                />
-              ))}
-            </div>
+            {totalOutbound === 0 ? (
+              <NoResultsBanner label="departure" total={totalRawOutbound} />
+            ) : (
+              <div className="space-y-4">
+                {Object.values(outboundFlights).map((flightData) => (
+                  <FlightCard
+                    key={flightData.flUnqiueId}
+                    flightData={flightData}
+                    searchId={searchId}
+                    isCompact={isRoundTrip}
+                    inboundOrOutbound="outbound"
+                    selectedFareId={
+                      SelectedOutboundData?.flUniqueId === flightData.flUnqiueId
+                        ? SelectedOutboundData.fareId
+                        : undefined
+                    }
+                    onSelect={(fareId) =>
+                      handleSelect(outboundKey, flightData.flUnqiueId, fareId)
+                    }
+                    onViewDetails={() => {
+                      setOpenFlightDetailsId(flightData.flUnqiueId);
+                      setActiveSectorKey(outboundKey);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Inbound Column */}
@@ -214,33 +311,41 @@ export const FlightList = ({
                 <div className="flex items-center gap-3">
                   <PlaneLanding className="w-4 h-4 text-primary" />
                   <h3 className="text-xs  uppercase tracking-[0.15em] text-foreground">
-                    Return Flights ({totalInbound})
+                    Return Flights ({totalInbound}
+                    {totalInbound !== totalRawInbound && (
+                      <span className="text-muted-foreground"> of {totalRawInbound}</span>
+                    )}
+                    )
                   </h3>
                 </div>
               </div>
-              <div className="space-y-4">
-                {Object.values(inboundFlights).map((flightData) => (
-                  <FlightCard
-                    key={flightData.flUnqiueId}
-                    flightData={flightData}
-                    searchId={searchId}
-                    isCompact={isRoundTrip}
-                    inboundOrOutbound="inbound"
-                    selectedFareId={
-                      SelectedInboundData?.flUniqueId === flightData.flUnqiueId
-                        ? SelectedInboundData.fareId
-                        : undefined
-                    }
-                    onSelect={(fareId) =>
-                      handleSelect(inboundKey, flightData.flUnqiueId, fareId)
-                    }
-                    onViewDetails={() => {
-                      setOpenFlightDetailsId(flightData.flUnqiueId);
-                      setActiveSectorKey(inboundKey);
-                    }}
-                  />
-                ))}
-              </div>
+              {totalInbound === 0 ? (
+                <NoResultsBanner label="return" total={totalRawInbound} />
+              ) : (
+                <div className="space-y-4">
+                  {Object.values(inboundFlights).map((flightData) => (
+                    <FlightCard
+                      key={flightData.flUnqiueId}
+                      flightData={flightData}
+                      searchId={searchId}
+                      isCompact={isRoundTrip}
+                      inboundOrOutbound="inbound"
+                      selectedFareId={
+                        SelectedInboundData?.flUniqueId === flightData.flUnqiueId
+                          ? SelectedInboundData.fareId
+                          : undefined
+                      }
+                      onSelect={(fareId) =>
+                        handleSelect(inboundKey, flightData.flUnqiueId, fareId)
+                      }
+                      onViewDetails={() => {
+                        setOpenFlightDetailsId(flightData.flUnqiueId);
+                        setActiveSectorKey(inboundKey);
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -250,8 +355,8 @@ export const FlightList = ({
       <FlightSelectionBar
         selectedOutbound={SelectedOutboundData}
         selectedInbound={SelectedInboundData}
-        outboundFlights={outboundFlights}
-        inboundFlights={inboundFlights}
+        outboundFlights={rawOutboundFlights}
+        inboundFlights={rawInboundFlights}
         isRoundTrip={isRoundTrip}
         totalPrice={totalPrice}
         isBooking={isBooking}

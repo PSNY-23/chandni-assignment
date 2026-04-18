@@ -1,9 +1,8 @@
 import { Suspense } from "react";
-import { SidebarFilters } from "@/components/flights/SidebarFilters";
-import { FlightList } from "@/components/flights/FlightList";
 import { FlightSearchForm } from "@/components/FlightSearchForm";
 import { searchFlights } from "@/lib/api";
 import { FlightSearchQuery, FlightSearchResult } from "@/types";
+import { FlightsClientWrapper } from "./FlightsClientWrapper";
 
 interface FlightPageProps {
   searchParams: Promise<FlightSearchQuery>;
@@ -23,18 +22,10 @@ const Page = async ({ searchParams }: FlightPageProps) => {
       >
         <FlightSearchForm />
 
-        <div className="flex gap-8">
-          <div className="w-80 shrink-0 hidden lg:block">
-            <SidebarFilters />
-          </div>
-
-          <div className="flex-1">
-            <FlightList
-              flightSearchResult={flightSearchResult}
-              isRoundTrip={query.type === "R"}
-            />
-          </div>
-        </div>
+        <FlightsClientWrapper
+          flightSearchResult={flightSearchResult}
+          isRoundTrip={query.type === "R"}
+        />
       </Suspense>
     </div>
   );

@@ -1,66 +1,134 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  Filter, 
-  RotateCcw, 
-  ArrowUpDown, 
-  Coins, 
-  Layers, 
-  Plane, 
-  Search 
+import { useState, useCallback, useEffect } from "react";
+import {
+  Filter,
+  RotateCcw,
+  Coins,
+  Layers,
+  Plane,
+  Search,
+  Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
 
 export type StopFilter = "any" | "0" | "1" | "2+";
-export type SortOrder = "low" | "high";
+export type SortOrder = "low" | "high" | null;
 
-const airlines = [
-  { code: "6E", name: "IndiGo" },
-  { code: "AI", name: "Air India" },
-  { code: "UK", name: "Vistara" },
-  { code: "SG", name: "SpiceJet" },
-  { code: "QP", name: "Akasa Air" },
-  { code: "IX", name: "Air India Express" },
-];
+export interface FlightFilters {
+  sortOrder: SortOrder;
+  maxBudget: number;
+  stopFilter: StopFilter;
+  selectedAirlines: string[];
+}
 
-const inforMessage =
-  "We didn't have the necessary information about the aggregator API to implement filtering, and while client-side filtering could have been an option, we felt it wouldn't be ideal for performance and scalability, so we opted not to include the filtering logic";
-export const SidebarFilters = () => {
+const BUDGET_MIN = 3000;
+const BUDGET_MAX = 250000;
+
+interface SidebarFiltersProps {
+  filters: FlightFilters;
+  onFiltersChange: (filters: FlightFilters) => void;
+  availableAirlines: { code: string; name: string }[];
+}
+
+export const getDefaultFilters = (): FlightFilters => ({
+  sortOrder: null,
+  maxBudget: BUDGET_MAX,
+  stopFilter: "any",
+  selectedAirlines: [],
+});
+
+export const SidebarFilters = ({
+  filters,
+  onFiltersChange,
+  availableAirlines,
+}: SidebarFiltersProps) => {
   const [airlineSearch, setAirlineSearch] = useState("");
+  const [localBudget, setLocalBudget] = useState(filters.maxBudget);
 
-  const showDisclaimer = () => {
-    toast.info(inforMessage, {
-      position: "bottom-left"
-    });
+  // Sync local budget when filters reset externally
+  useEffect(() => {
+    setLocalBudget(filters.maxBudget);
+  }, [filters.maxBudget]);
+
+  const updateFilter = useCallback(
+    <K extends keyof FlightFilters>(key: K, value: FlightFilters[K]) => {
+      onFiltersChange({ ...filters, [key]: value });
+    },
+    [filters, onFiltersChange]
+  );
+
+  const handleReset = () => {
+    onFiltersChange(getDefaultFilters());
+    setAirlineSearch("");
   };
 
-  const filteredAirlines = airlines.filter(a => 
-    a.name.toLowerCase().includes(airlineSearch.toLowerCase()) || 
-    a.code.toLowerCase().includes(airlineSearch.toLowerCase())
-  ).slice(0, 10);
+  const toggleAirline = (code: string) => {
+    const current = filters.selectedAirlines;
+    const next = current.includes(code)
+      ? current.filter((c) => c !== code)
+      : [...current, code];
+    updateFilter("selectedAirlines", next);
+  };
+
+  const filteredAirlines = availableAirlines
+    .filter(
+      (a) =>
+        a.name.toLowerCase().includes(airlineSearch.toLowerCase()) ||
+        a.code.toLowerCase().includes(airlineSearch.toLowerCase())
+    )
+    .slice(0, 10);
+
+  const stopOptions: { label: string; value: StopFilter }[] = [
+    { label: "Any", value: "any" },
+    { label: "Non-stop", value: "0" },
+    { label: "1 Stop", value: "1" },
+    { label: "2+ Stops", value: "2+" },
+  ];
+
+  const activeFilterCount =
+    (filters.sortOrder ? 1 : 0) +
+    (filters.maxBudget < BUDGET_MAX ? 1 : 0) +
+    (filters.stopFilter !== "any" ? 1 : 0) +
+    (filters.selectedAirlines.length > 0 ? 1 : 0);
 
   return (
     <div className="w-full bg-card border border-border flex flex-col overflow-hidden h-fit pb-8 shadow-sm">
       {/* Header */}
       <div className="px-6 py-5 border-b border-border bg-muted/30 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-primary/10 flex items-center justify-center">
+          <div className="w-9 h-9 bg-primary/10 flex items-center justify-center relative">
             <Filter className="w-4 h-4 text-primary" />
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center rounded-full">
+                {activeFilterCount}
+              </span>
+            )}
           </div>
           <div>
-            <h2 className="text-sm font-bold text-foreground leading-none mb-1">Filter Results</h2>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-medium">Static View</p>
+            <h2 className="text-sm font-bold text-foreground leading-none mb-1">
+              Filter Results
+            </h2>
+            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-medium">
+              {activeFilterCount > 0
+                ? `${activeFilterCount} filter${activeFilterCount > 1 ? "s" : ""} active`
+                : "No filters applied"}
+            </p>
           </div>
         </div>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          className="h-9 w-9 text-muted-foreground"
-          onClick={showDisclaimer}
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(
+            "h-9 w-9 transition-colors",
+            activeFilterCount > 0
+              ? "text-primary hover:text-primary/80"
+              : "text-muted-foreground"
+          )}
+          onClick={handleReset}
+          title="Reset all filters"
         >
           <RotateCcw className="w-4 h-4" />
         </Button>
@@ -70,23 +138,42 @@ export const SidebarFilters = () => {
         {/* Sort */}
         <div className="space-y-4">
           <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground mb-2 px-1">
-            <ArrowUpDown className="w-3.5 h-3.5" />
             Sort By Price
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <Button 
-              variant="default" 
-              className="py-6 text-[10px] font-bold uppercase tracking-widest bg-primary text-primary-foreground"
-              onClick={showDisclaimer}
+            <Button
+              variant={filters.sortOrder === "low" ? "default" : "outline"}
+              className={cn(
+                "py-6 text-[10px] font-bold uppercase tracking-widest transition-all",
+                filters.sortOrder === "low"
+                  ? "bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:bg-accent/10"
+              )}
+              onClick={() =>
+                updateFilter(
+                  "sortOrder",
+                  filters.sortOrder === "low" ? null : "low"
+                )
+              }
             >
-              Lowest Price
+              Low To High
             </Button>
-            <Button 
-              variant="outline" 
-              className="py-6 text-[10px] font-bold uppercase tracking-widest border-border text-muted-foreground hover:bg-accent/10"
-              onClick={showDisclaimer}
+            <Button
+              variant={filters.sortOrder === "high" ? "default" : "outline"}
+              className={cn(
+                "py-6 text-[10px] font-bold uppercase tracking-widest transition-all",
+                filters.sortOrder === "high"
+                  ? "bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:bg-accent/10"
+              )}
+              onClick={() =>
+                updateFilter(
+                  "sortOrder",
+                  filters.sortOrder === "high" ? null : "high"
+                )
+              }
             >
-              Highest Price
+              High to Low
             </Button>
           </div>
         </div>
@@ -99,21 +186,31 @@ export const SidebarFilters = () => {
           </h1>
           <div className="bg-muted p-6 border border-border relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 -mr-16 -mt-16 blur-2xl" />
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-2">Maximum Limit</p>
-            <p className="text-3xl font-black text-foreground tracking-tighter">₹250,000</p>
+            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-2">
+              Maximum Limit
+            </p>
+            <p className="text-3xl font-black text-foreground tracking-tighter">
+              ₹{localBudget.toLocaleString("en-IN")}
+            </p>
           </div>
           <div className="px-1 pt-2">
             <input
               type="range"
-              min={3000}
-              max={250000}
-              defaultValue={250000}
+              min={BUDGET_MIN}
+              max={BUDGET_MAX}
+              value={localBudget}
               className="w-full h-1.5 appearance-none bg-muted cursor-pointer accent-primary transition-all"
-              onChange={showDisclaimer}
+              onChange={(e) => setLocalBudget(Number(e.target.value))}
+              onMouseUp={() => updateFilter("maxBudget", localBudget)}
+              onTouchEnd={() => updateFilter("maxBudget", localBudget)}
             />
             <div className="flex justify-between mt-3 px-1">
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">Low Range</span>
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">High Range</span>
+              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">
+                ₹{BUDGET_MIN.toLocaleString("en-IN")}
+              </span>
+              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">
+                ₹{BUDGET_MAX.toLocaleString("en-IN")}
+              </span>
             </div>
           </div>
         </div>
@@ -125,17 +222,21 @@ export const SidebarFilters = () => {
             Connection Types
           </p>
           <div className="flex flex-wrap gap-2">
-            {["Any", "Non-stop", "1 Stop", "2+ Stops"].map((label, idx) => (
+            {stopOptions.map((opt) => (
               <Button
-                key={label}
-                variant={idx === 0 ? "default" : "outline"}
-                onClick={showDisclaimer}
+                key={opt.value}
+                variant={
+                  filters.stopFilter === opt.value ? "default" : "outline"
+                }
+                onClick={() => updateFilter("stopFilter", opt.value)}
                 className={cn(
                   "px-4 py-2.5 text-[10px] font-bold uppercase tracking-widest border transition-all",
-                  idx === 0 ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"
+                  filters.stopFilter === opt.value
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "border-border text-muted-foreground"
                 )}
               >
-                {label}
+                {opt.label}
               </Button>
             ))}
           </div>
@@ -146,44 +247,68 @@ export const SidebarFilters = () => {
           <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground px-1">
             <Plane className="w-3.5 h-3.5" />
             Preferred Airlines
+            {filters.selectedAirlines.length > 0 && (
+              <span className="ml-auto text-primary">
+                {filters.selectedAirlines.length} selected
+              </span>
+            )}
           </label>
-          
+
           <div className="relative mb-6">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <Input 
+            <Input
               type="text"
               placeholder="Search airlines..."
               value={airlineSearch}
-              onChange={(e) => {
-                setAirlineSearch(e.target.value);
-                if (e.target.value.length === 1) showDisclaimer();
-              }}
+              onChange={(e) => setAirlineSearch(e.target.value)}
               className="w-full pl-11 pr-4 py-3 text-[11px] font-medium bg-muted/50 border border-border focus:ring-1 focus:ring-primary h-10"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-1.5">
-            {filteredAirlines.map((airline) => (
-              <div
-                key={airline.code}
-                onClick={showDisclaimer}
-                className="flex items-center justify-between p-4 border border-transparent hover:bg-muted/50 transition-all cursor-pointer"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-5 h-5 border-2 border-muted-foreground/30 flex items-center justify-center transition-all">
-                    {/* Checkmark could go here if selected */}
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-md font-bold text-foreground leading-tight">
-                      {airline.name}
-                    </span>
-                    <span className="text-xs text-muted-foreground font-bold tracking-widest uppercase">
-                      {airline.code}
-                    </span>
+            {filteredAirlines.length === 0 && (
+              <p className="text-xs text-muted-foreground text-center py-4">
+                No airlines found
+              </p>
+            )}
+            {filteredAirlines.map((airline) => {
+              const isChecked = filters.selectedAirlines.includes(airline.code);
+              return (
+                <div
+                  key={airline.code}
+                  onClick={() => toggleAirline(airline.code)}
+                  className={cn(
+                    "flex items-center justify-between p-4 border transition-all cursor-pointer",
+                    isChecked
+                      ? "border-primary/30 bg-primary/5"
+                      : "border-transparent hover:bg-muted/50"
+                  )}
+                >
+                  <div className="flex items-center gap-4">
+                    <div
+                      className={cn(
+                        "w-5 h-5 border-2 flex items-center justify-center transition-all",
+                        isChecked
+                          ? "border-primary bg-primary"
+                          : "border-muted-foreground/30"
+                      )}
+                    >
+                      {isChecked && (
+                        <Check className="w-3 h-3 text-primary-foreground" />
+                      )}
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-md font-bold text-foreground leading-tight">
+                        {airline.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground font-bold tracking-widest uppercase">
+                        {airline.code}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
