@@ -10,7 +10,10 @@ export async function searchFlights(query: FlightSearchQuery) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(query),
   });
-  if (!res.ok) throw new Error("Search failed");
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(`Search failed: ${errorBody.message || res.statusText}`);
+  }
   return res.json();
 }
 

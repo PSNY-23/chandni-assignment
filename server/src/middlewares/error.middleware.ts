@@ -7,6 +7,7 @@ const errorMiddleware = (
   res: Response,
   next: NextFunction
 ) => {
+  console.error("Server Error:", err);
   let error = err;
 
   if (!(error instanceof ApiError)) {

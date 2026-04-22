@@ -23,6 +23,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -88,13 +89,13 @@ export const FlightDetailsModal = ({
         }
       }}
     >
-      <DialogContent className="max-w-5xl w-full p-0 flex flex-col max-h-[90vh] bg-background gap-0 overflow-hidden rounded-xl" aria-describedby="flight-details-model">
+      <DialogContent className="max-w-5xl w-full p-0 flex flex-col max-h-[90vh] bg-background gap-0 overflow-hidden rounded-xl">
         <DialogHeader className="px-6 py-4 border-b bg-muted/30 shrink-0">
           <div className="flex justify-between items-center">
             <div>
-              <p className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">
-                Flight Selection
-              </p>
+              <DialogDescription className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">
+                Detailed flight itinerary and fare options for your selected route.
+              </DialogDescription>
               <DialogTitle className="text-2xl font-bold flex items-center gap-2">
                 {flight.flights[0].departureAirport.code}
                 <Plane className="w-5 h-5 text-primary" />
@@ -303,7 +304,7 @@ export const FlightDetailsModal = ({
 
                     {/* Concise Baggage Summary (Takes Segment 0 as representative) */}
                     <div className="mt-auto pt-4 border-t space-y-3">
-                      {fare.baggages["0"]?.map((b, bi) => (
+                      {fare.baggages && fare.baggages["0"]?.map((b, bi) => (
                         <div
                           key={bi}
                           className="flex items-center gap-3 text-sm text-foreground/80"

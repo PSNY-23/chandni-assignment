@@ -11,13 +11,23 @@ export const searchFlights = async (searchQuery: SearchQuery) => {
   }
 
   console.time("Aggregator Fetch");
-  const response = await fetch(flightAggregatorURL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ searchQuery }),
-  });
+  let response;
+  try {
+    response = await fetch(flightAggregatorURL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ searchQuery }),
+    });
+  } catch (err) {
+    console.error("Fetch to aggregator failed:", err);
+    throw new Error(`Failed to contact aggregator: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
-  if (!response.ok) throw new Error("Aggregator failed");
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("Aggregator response not ok:", response.status, errorText);
+    throw new Error(`Aggregator failed with status ${response.status}`);
+  }
 
   const responseData = (await response.json()) as any;
   console.timeEnd("Aggregator Fetch");
@@ -75,8 +85,8 @@ export const searchFlights = async (searchQuery: SearchQuery) => {
       }
     }
   }
-  const collection = AggRes.collection;
-  const storedData = await collection.findOneAndUpdate(
+  console.time("MongoDB Save");
+  const storedData = await AggRes.findOneAndUpdate(
     { searchId },
     {
       $set: {
